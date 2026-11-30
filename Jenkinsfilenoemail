@@ -1,12 +1,26 @@
 
-post {
-    always {
-        emailext(
-            to: 'callmealinza@gmail.com',
+pipeline {
+    agent any
 
-            subject: "Jenkins Build: ${env.JOB_NAME} - #${env.BUILD_NUMBER} - ${currentBuild.currentResult}",
+    stages {
+        stage('Selenium Tests') {
+            steps {
+                echo 'Running Selenium tests...'
 
-            body: """
+                sh '''
+                    python3 --version
+                    pytest
+                '''
+            }
+        }
+    }
+
+    post {
+        always {
+            emailext(
+                to: 'callmealinza@gmail.com',
+                subject: "Jenkins Build: ${env.JOB_NAME} - #${env.BUILD_NUMBER} - ${currentBuild.currentResult}",
+                body: """
 Hello QA Team,
 
 The Selenium CI/CD Pipeline has completed.
@@ -19,8 +33,8 @@ Build URL: ${env.BUILD_URL}
 Regards,
 Jenkins CI/CD System
 """,
-
-            mimeType: 'text/plain'
-        )
+                mimeType: 'text/plain'
+            )
+        }
     }
 }
