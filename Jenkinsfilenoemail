@@ -1,40 +1,66 @@
-
 pipeline {
     agent any
 
-    stages {
-        stage('Selenium Tests') {
-            steps {
-                echo 'Running Selenium tests...'
+    environment {
+        QA_EMAIL = 'callmealinza@gmail.com'
+    }
 
-                sh '''
-                    python3 --version
-                    pytest
-                '''
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Install Dependencies') {
+            steps {
+                dir('selenium-project') {
+                    sh '''
+                        python3 -m venv selenium-env
+                        . selenium-env/bin/activate
+                        pip install -r requirements.txt
+                    '''
+                }
+            }
+        }
+
+        stage('Run Selenium Tests') {
+            steps {
+                dir('selenium-project') {
+                    catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+                        sh '''
+                            . selenium-env/bin/activate
+                            mkdir -p reports
+                            pytest -v --junitxml=reports/results.xml test-suite/
+                        '''
+                    }
+                }
+            }
+        }
+
+        stage('Email Notification') {
+            steps {
+                emailext(
+                    to: "${env.QA_EMAIL}",
+                    subject: "Jenkins: ${env.JOB_NAME} - Build #${env.BUILD_NUMBER} - ${currentBuild.currentResult}",
+                    mimeType: 'text/html',
+                    body: """
+                        <h3>CI/CD Pipeline Completed</h3>
+                        <p><b>Job Name:</b> ${env.JOB_NAME}</p>
+                        <p><b>Build Number:</b> ${env.BUILD_NUMBER}</p>
+                        <p><b>Build Status:</b> ${currentBuild.currentResult}</p>
+                        <p><b>Build URL:</b> <a href="${env.BUILD_URL}">${env.BUILD_URL}</a></p>
+                    """
+                )
             }
         }
     }
 
     post {
         always {
-            emailext(
-                to: 'callmealinza@gmail.com',
-                subject: "Jenkins Build: ${env.JOB_NAME} - #${env.BUILD_NUMBER} - ${currentBuild.currentResult}",
-                body: """
-Hello QA Team,
-
-The Selenium CI/CD Pipeline has completed.
-
-Job Name: ${env.JOB_NAME}
-Build Number: ${env.BUILD_NUMBER}
-Build Status: ${currentBuild.currentResult}
-Build URL: ${env.BUILD_URL}
-
-Regards,
-Jenkins CI/CD System
-""",
-                mimeType: 'text/plain'
-            )
+            dir('selenium-project') {
+                junit 'reports/results.xml'
+            }
         }
     }
 }
