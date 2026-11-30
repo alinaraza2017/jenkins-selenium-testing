@@ -1,50 +1,26 @@
 
-pipeline {
-    agent any
+post {
+    always {
+        emailext(
+            to: 'callmealinza@gmail.com',
 
-    stages {
+            subject: "Jenkins Build: ${env.JOB_NAME} - #${env.BUILD_NUMBER} - ${currentBuild.currentResult}",
 
-        stage('Checkout') {
-            steps {
-                checkout scm
-            }
-        }
+            body: """
+Hello QA Team,
 
-        stage('Install Dependencies') {
-            steps {
-                dir('selenium-project') {
-                    sh '''
-                        python3 -m venv selenium-env
-                        . selenium-env/bin/activate
-                        pip install -r requirements.txt
-                    '''
-                }
-            }
-        }
+The Selenium CI/CD Pipeline has completed.
 
-        stage('Run Selenium Tests') {
-            steps {
-                dir('selenium-project') {
-                    sh '''
-                        . selenium-env/bin/activate
+Job Name: ${env.JOB_NAME}
+Build Number: ${env.BUILD_NUMBER}
+Build Status: ${currentBuild.currentResult}
+Build URL: ${env.BUILD_URL}
 
-                        # Create reports directory
-                        mkdir -p reports
+Regards,
+Jenkins CI/CD System
+""",
 
-                        # Execute pytest
-                        pytest -v --junitxml=reports/results.xml test-suite/
-                    '''
-                }
-            }
-        }
-    }
-
-    post {
-        always {
-            dir('selenium-project') {
-                junit allowEmptyResults: true,
-                      testResults: 'reports/results.xml'
-            }
-        }
+            mimeType: 'text/plain'
+        )
     }
 }
